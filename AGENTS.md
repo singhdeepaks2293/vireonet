@@ -92,6 +92,26 @@ environmental Temporal test failures) is not yours to hide or to claim.
 - Approvals and CI/merge arrive as Temporal signals, not polling —
   keep new waits signal-based and idempotent.
 
+## Deterministic hooks
+
+Rules that must never break are enforced by `scripts/hooks/check.py`
+(stdlib only, no network), not left to prose:
+
+- `--staged` — blocks staged credential material (private keys, tokens,
+  hardcoded password/secret assignments) and forbidden files
+  (`.env`, `*.pass`, `*.pem`, `*.key`).
+- `--docker-copy` — every production `include_str!`/`include_bytes!`
+  file must be in the COPY set of every Dockerfile that copies its
+  source tree; every COPY source must exist.
+- `--agents` — this file stays ≤200 lines; `CLAUDE.md` imports it.
+- `--pretooluse` — Claude Code hook (`.claude/settings.json`): blocks
+  commands that echo credentials or write `credential.helper` into
+  `.git/config`; after edits it re-runs the COPY/AGENTS checks.
+
+Install the git hook once per clone:
+`git config core.hooksPath scripts/hooks`. Run manually any time:
+`python3 scripts/hooks/check.py --all`.
+
 ## Gotchas
 
 - The Dockerfile must COPY `src/`, `alembic/`, `alembic.ini`,
