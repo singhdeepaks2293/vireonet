@@ -121,11 +121,11 @@ docker compose exec -e VIREONET_ADMIN_USER=admin -e VIREONET_ADMIN_PASSWORD='<12
 
 Open `http://localhost:5173` and sign in. Temporal UI is at `http://localhost:8233`.
 
-**From another machine on the LAN** (for example your Windows laptop browsing a Fedora host at `10.228.197.24`): the frontend is built with the API address baked in, so rebuild it with the LAN address, and make sure the LAN origin is in `VIREONET_CORS_ORIGINS` (see [Configuration](#configuration)):
+**From another machine on the LAN** (for example your Windows laptop browsing a Fedora host at `<host-lan-ip>`): the frontend is built with the API address baked in, so rebuild it with the LAN address, and make sure the LAN origin is in `VIREONET_CORS_ORIGINS` (see [Configuration](#configuration)):
 
 ```bash
-VITE_API_URL=http://10.228.197.24:8000 docker compose up --build -d
-# then open http://10.228.197.24:5173 — NOT http://localhost:5173 from the other machine
+VITE_API_URL=http://<host-lan-ip>:8000 docker compose up --build -d
+# then open http://<host-lan-ip>:5173 — NOT http://localhost:5173 from the other machine
 ```
 
 ### Without Docker
@@ -238,11 +238,11 @@ Copy `.env.example` to `.env` and edit it. Never commit `.env`.
 
 ### CORS origins
 
-The UI (port 5173) and the API (port 8000) are different browser origins, so the API must list the UI origin in `VIREONET_CORS_ORIGINS` or the browser blocks every fetch and login always fails in the UI even though `curl` works. The compose file already passes the variable into the `api` container with a default that includes `http://localhost:5173`, `http://127.0.0.1:5173` and `http://10.228.197.24:5173`. If you browse from another host, add that host's origin (for example `http://10.228.197.24:5173`) to `VIREONET_CORS_ORIGINS` in `.env` and restart the API. `localhost`, `127.0.0.1` and a LAN IP are three different origins — the one in your browser's address bar must be in the list.
+The UI (port 5173) and the API (port 8000) are different browser origins, so the API must list the UI origin in `VIREONET_CORS_ORIGINS` or the browser blocks every fetch and login always fails in the UI even though `curl` works. The compose file already passes the variable into the `api` container with a default that includes `http://localhost:5173` and `http://127.0.0.1:5173`. If you browse from another host, add that host's origin (for example `http://<host-lan-ip>:5173`) to `VIREONET_CORS_ORIGINS` in `.env` and restart the API. `localhost`, `127.0.0.1` and a LAN IP are three different origins — the one in your browser's address bar must be in the list.
 
 ### VITE_API_URL (LAN access)
 
-The frontend is built with the API address baked in (`ARG VITE_API_URL`, default `http://localhost:8000`). If you browse the UI from another machine, `localhost:8000` in the browser points at *that* machine, not the Docker host — you will see `ERR_CONNECTION_REFUSED` on login. Rebuild with the host's LAN address: `VITE_API_URL=http://10.228.197.24:8000 docker compose up --build -d`, and open `http://10.228.197.24:5173`.
+The frontend is built with the API address baked in (`ARG VITE_API_URL`, default `http://localhost:8000`). If you browse the UI from another machine, `localhost:8000` in the browser points at *that* machine, not the Docker host — you will see `ERR_CONNECTION_REFUSED` on login. Rebuild with the host's LAN address: `VITE_API_URL=http://<host-lan-ip>:8000 docker compose up --build -d`, and open `http://<host-lan-ip>:5173`.
 
 ## First login
 
@@ -262,7 +262,7 @@ The `-e` flags matter: environment variables placed *before* `docker compose` se
 | `approver` | Everything an operator can, plus approve/reject changes |
 | `admin` | Everything, plus manage users and roles, and install Gitea |
 
-Login URL: `http://localhost:5173` (or `http://10.228.197.24:5173` from the LAN). Sign in with the seeded admin. The header shows `Role: <role>` and the page title; sign out is in the header.
+Login URL: `http://localhost:5173` (or `http://<host-lan-ip>:5173` from the LAN). Sign in with the seeded admin. The header shows `Role: <role>` and the page title; sign out is in the header.
 
 ## Adapter integration
 
@@ -405,7 +405,7 @@ npm run lint
 
 ## Troubleshooting
 
-Real issues found while bringing VireoNet up on a live Fedora 42 host (username `deepak`, `/home/deepak/vireonet`, LAN `10.228.197.24`). Each one was fixed in the repo; the fix is in the current code.
+Real issues found while bringing VireoNet up on a live Fedora host on a LAN. Each one was fixed in the repo; the fix is in the current code.
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -419,7 +419,7 @@ Real issues found while bringing VireoNet up on a live Fedora 42 host (username 
 | Seed admin "does nothing" | Env vars placed before `docker compose exec` set them for the compose process on the host, not inside the container | Use `-e` flags: `docker compose exec -e VIREONET_ADMIN_USER=admin -e VIREONET_ADMIN_PASSWORD='…' api python scripts/seed_admin.py` |
 | Login works with `curl` but always fails in the UI ("Invalid username or password.") | No CORS middleware in the backend — the browser blocks the cross-origin fetch from `:5173` to `:8000`, while `curl` does not enforce CORS | `CORSMiddleware` added in `main.py` + `VIREONET_CORS_ORIGINS` setting (see [Configuration](#configuration)) |
 | Login fails with `ERR_CONNECTION_REFUSED` / preflight fails | The UI was built with `VITE_API_URL=http://localhost:8000` but the browser runs on another machine, so `localhost:8000` points at the browser's own machine | Rebuild with `VITE_API_URL=http://<host-LAN-IP>:8000` (see [Quick start](#quick-start)) |
-| Login fails with `CORS error` / preflight `400` | The browser origin is the LAN IP (`http://10.228.197.24:5173`) but that origin was not in the API's allowed list — `.env` alone does not reach the container | `docker-compose.yml` now passes `VIREONET_CORS_ORIGINS` into the `api` container explicitly; add your LAN origin there |
+| Login fails with `CORS error` / preflight `400` | The browser origin is the LAN IP (`http://<host-lan-ip>:5173`) but that origin was not in the API's allowed list — `.env` alone does not reach the container | `docker-compose.yml` now passes `VIREONET_CORS_ORIGINS` into the `api` container explicitly; add your LAN origin there |
 | System Health shows `ok` and lists exist, but "nothing is present" | `VIREONET_ADAPTER_MODE=fake` is the compose default — the fakes return deterministic seed data and always report `ok` | That is expected. Set `VIREONET_ADAPTER_MODE=real` and real credentials for real data; then lists are empty until real requests exist |
 
 **How to diagnose a login failure, in order:** (1) open `http://<host>:8000/healthz` in the same browser — if it refuses, the API is unreachable or the host firewall is blocking 8000/5173 (do not change firewall rules without explicit approval); (2) check the browser Network tab for `/auth/login` — `200` = credentials, `401` = wrong password, `failed`/`CORS error` = CORS origin or reachability; (3) check `docker compose logs api` for the actual error.
